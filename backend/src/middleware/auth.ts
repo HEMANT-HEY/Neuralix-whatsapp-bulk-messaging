@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { AdminRole } from '@prisma/client';
-import { env } from '../config/env';
+import { env, getCookieOptions } from '../config/env';
 import { prisma } from '../lib/prisma';
 
 export interface AuthContext {
@@ -27,21 +27,16 @@ export function signSessionToken(payload: AuthContext): string {
 }
 
 export function setSessionCookie(res: Response, token: string): void {
-  res.cookie(env.COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 12 * 60 * 60 * 1000,
-  });
+  res.cookie(env.COOKIE_NAME, token, getCookieOptions(true));
 }
 
 export function clearSessionCookie(res: Response): void {
+  const opts = getCookieOptions(true);
   res.clearCookie(env.COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
+    httpOnly: opts.httpOnly,
+    sameSite: opts.sameSite,
+    secure: opts.secure,
+    path: opts.path,
   });
 }
 

@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import crypto from 'crypto';
-import { env } from '../config/env';
+import { getCookieOptions } from '../config/env';
 
 const CSRF_COOKIE = 'neuralix_csrf';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -11,13 +11,7 @@ export function issueCsrfCookie(req: Request, res: Response): string {
     return existing;
   }
   const token = crypto.randomBytes(24).toString('hex');
-  res.cookie(CSRF_COOKIE, token, {
-    httpOnly: false,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 12 * 60 * 60 * 1000,
-  });
+  res.cookie(CSRF_COOKIE, token, getCookieOptions(false));
   return token;
 }
 

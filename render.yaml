@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: neuralix-whatsapp-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: FRONTEND_URL
+        value: https://hemant-hey.github.io
+      - key: BACKEND_PUBLIC_URL
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: neuralix-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: neuralix-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+
+  - type: redis
+    name: neuralix-redis
+    plan: starter
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: neuralix-postgres
+    plan: starter
+    databaseName: neuralix_whatsapp
+    user: neuralix

@@ -62,3 +62,21 @@ docker compose exec backend npm run prisma:seed
   - Service: ₹0.1150 / delivered message
 - **GST**: 18%
 
+## 6. Hosting Frontend on GitHub Pages (`github.io`) + Hosted Backend
+GitHub Pages hosts **static frontend assets only** (`https://hemant-hey.github.io/Neuralix-whatsapp-bulk-messaging/`). It cannot run Node.js, PostgreSQL, Redis, or receive Meta Webhooks.
+
+To use your `github.io` URL as your live production frontend:
+1. **Deploy the Backend** (`backend/` + PostgreSQL + Redis) using [render.yaml](file:///e:/neuralixwatsapp/render.yaml) (Render Blueprint) or Docker on a VPS:
+   - Set `FRONTEND_URL=https://hemant-hey.github.io`
+   - Set `BACKEND_PUBLIC_URL=https://<your-backend-domain>`
+   - Set `TOKEN_ENCRYPTION_KEY` (64 hex chars) and `ADMIN_INITIAL_PASSWORD`
+   - Run `npx prisma migrate deploy` and `npm run prisma:seed` on the backend host.
+2. **Set GitHub Repository Variables** in `Settings` -> `Secrets and variables` -> `Actions` -> `Variables`:
+   - `VITE_API_URL` = `https://<your-backend-domain>/api`
+   - `VITE_SOCKET_URL` = `https://<your-backend-domain>`
+3. **Enable GitHub Pages** in `Settings` -> `Pages`:
+   - Under **Build and deployment** -> **Source**, select **GitHub Actions**.
+   - Re-run or push to `main` to trigger `.github/workflows/deploy-pages.yml`.
+4. **Configure Meta Webhook URL** in Meta Developer Portal to `https://<your-backend-domain>/api/webhooks/meta`.
+
+

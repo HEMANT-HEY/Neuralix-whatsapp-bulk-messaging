@@ -1,14 +1,14 @@
 import { Server as HttpServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env';
+import { env, getOrigin } from '../config/env';
 
 let io: SocketIOServer | null = null;
 
 export function initSocket(httpServer: HttpServer): SocketIOServer {
   io = new SocketIOServer(httpServer, {
     cors: {
-      origin: env.FRONTEND_URL,
+      origin: getOrigin(env.FRONTEND_URL),
       credentials: true,
     },
   });

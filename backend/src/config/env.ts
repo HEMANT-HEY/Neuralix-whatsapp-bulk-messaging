@@ -70,3 +70,29 @@ if (env.NODE_ENV === 'production') {
   }
 }
 
+export function getOrigin(urlString: string): string {
+  try {
+    return new URL(urlString).origin;
+  } catch {
+    return urlString;
+  }
+}
+
+export function isCrossOriginDeployment(): boolean {
+  return (
+    env.NODE_ENV === 'production' &&
+    getOrigin(env.FRONTEND_URL) !== getOrigin(env.BACKEND_PUBLIC_URL)
+  );
+}
+
+export function getCookieOptions(httpOnly: boolean) {
+  const crossOrigin = isCrossOriginDeployment();
+  return {
+    httpOnly,
+    sameSite: (crossOrigin ? 'none' : 'lax') as 'none' | 'lax',
+    secure: env.NODE_ENV === 'production' || crossOrigin,
+    path: '/',
+    maxAge: 12 * 60 * 60 * 1000,
+  };
+}
+

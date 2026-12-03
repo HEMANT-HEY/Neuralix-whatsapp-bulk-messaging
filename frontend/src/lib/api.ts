@@ -11,19 +11,26 @@ export class ApiError extends Error {
   }
 }
 
+let cachedCsrfToken = '';
+
 function getCsrfFromCookie(): string {
   const match = document.cookie.match(/(?:^|;\s*)neuralix_csrf=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : '';
 }
 
-async function ensureCsrfToken(): Promise<string> {
-  const existing = getCsrfFromCookie();
-  if (existing) return existing;
+async function ensureCsrfToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh && cachedCsrfToken) return cachedCsrfToken;
+  const fromCookie = !forceRefresh ? getCsrfFromCookie() : '';
+  if (fromCookie) {
+    cachedCsrfToken = fromCookie;
+    return fromCookie;
+  }
   try {
     const res = await fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' });
     if (res.ok) {
       const data = await res.json();
-      return data.csrfToken || getCsrfFromCookie();
+      cachedCsrfToken = data.csrfToken || getCsrfFromCookie() || '';
+      return cachedCsrfToken;
     }
   } catch {
     // ignore
@@ -68,7 +75,25 @@ export async function apiFetch<T = unknown>(
   }
 
   const data = await res.json();
+  if (data && typeof data.csrfToken === 'string' && data.csrfToken.length >= 32) {
+    cachedCsrfToken = data.csrfToken;
+  }
   if (!res.ok) {
+    if (res.status === 403 && data?.code === 'CSRF_INVALID') {
+      const refreshed = await ensureCsrfToken(true);
+      if (refreshed) {
+        headers.set('x-csrf-token', refreshed);
+        const retryRes = await fetch(`${API_BASE}${path}`, {
+          ...options,
+          method,
+          headers,
+          credentials: 'include',
+        });
+        const retryData = await retryRes.json().catch(() => ({}));
+        if (retryRes.ok) return retryData as T;
+        throw new ApiError(retryData?.error || 'Request failed', retryRes.status, retryData?.code);
+      }
+    }
     throw new ApiError(data?.error || 'Request failed', res.status, data?.code);
   }
 

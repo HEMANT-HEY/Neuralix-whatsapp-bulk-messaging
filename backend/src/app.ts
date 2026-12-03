@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env';
+import { env, getOrigin } from './config/env';
 import { verifyCsrf } from './middleware/csrf';
 import { errorHandler } from './middleware/errorHandler';
 import { prisma } from './lib/prisma';
@@ -33,7 +33,7 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: getOrigin(env.FRONTEND_URL),
       credentials: true,
     }),
   );
