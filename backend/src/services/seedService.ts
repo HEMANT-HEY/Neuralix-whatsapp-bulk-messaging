@@ -1,0 +1,130 @@
+import { AdminRole, MessageCategory } from '@prisma/client';
+import argon2 from 'argon2';
+import { prisma } from '../lib/prisma';
+
+/**
+ * Seeds initial business, super-admin (8306844214), default ₹149 platform fee,
+ * and editable Meta India rate card ONLY if no admin exists yet.
+ */
+export async function ensureInitialSeed(forceUpsert = false): Promise<boolean> {
+  const adminCount = await prisma.admin.count();
+  if (!forceUpsert && adminCount > 0) {
+    return false;
+  }
+
+  const initialPassword = process.env.ADMIN_INITIAL_PASSWORD;
+  if (!initialPassword || initialPassword.trim().length < 8) {
+    if (forceUpsert) {
+      throw new Error(
+        'ADMIN_INITIAL_PASSWORD environment variable must be set (minimum 8 characters) before running seed.',
+      );
+    }
+    console.warn(
+      '[Seed] Skipping automatic initial admin creation: ADMIN_INITIAL_PASSWORD is not set (min 8 chars).',
+    );
+    return false;
+  }
+
+  const business = await prisma.business.upsert({
+    where: { id: 'neuralix-default-business' },
+    update: {},
+    create: {
+      id: 'neuralix-default-business',
+      name: 'Neuralix Apps Solutions',
+      legalName: 'Neuralix Apps Solutions Pvt. Ltd.',
+      country: 'India',
+      currency: 'INR',
+      walletBalance: 0,
+      minimumWalletBalance: 500,
+      email: process.env.ADMIN_RECOVERY_EMAIL || 'admin@neuralix.ai',
+      website: 'https://neuralix.ai',
+    },
+  });
+
+  const passwordHash = await argon2.hash(initialPassword, {
+    type: argon2.argon2id,
+  });
+
+  await prisma.admin.upsert({
+    where: { username: '8306844214' },
+    update: {
+      businessId: business.id,
+      mobile: '8306844214',
+      role: AdminRole.SUPER_ADMIN,
+      isActive: true,
+    },
+    create: {
+      businessId: business.id,
+      username: '8306844214',
+      mobile: '8306844214',
+      email: process.env.ADMIN_RECOVERY_EMAIL || 'admin@neuralix.ai',
+      fullName: 'Super Administrator',
+      passwordHash,
+      role: AdminRole.SUPER_ADMIN,
+      mustChangePassword: true,
+      isActive: true,
+    },
+  });
+
+  await prisma.systemSetting.upsert({
+    where: { businessId: business.id },
+    update: {},
+    create: {
+      businessId: business.id,
+      gstPercentage: 18,
+      platformMarkupPercentage: 0,
+      fixedCampaignFee: 149,
+      minimumWalletBalance: 500,
+      defaultCurrency: 'INR',
+      campaignConcurrency: 5,
+      messagesPerSecond: 20,
+      retryAttempts: 3,
+      maskPhoneNumbers: true,
+      dataRetentionDays: 365,
+      notificationEmail: process.env.ADMIN_RECOVERY_EMAIL || 'admin@neuralix.ai',
+      fcmEnabled: false,
+      privacyPolicyText:
+        'Neuralix.ai processes customer contact numbers and messaging consent strictly in accordance with applicable Indian data protection laws and Meta WhatsApp Business Policies. Promotional messages are dispatched only to verified opted-in recipients.',
+      termsText:
+        'Use of the Neuralix.ai WhatsApp Bulk Messaging Platform is subject to official Meta WhatsApp Business Platform Terms, opt-in compliance, and applicable template approval rules.',
+    },
+  });
+
+  const metaIndiaRateCard: Array<{ category: MessageCategory; unitPrice: number }> = [
+    { category: MessageCategory.MARKETING, unitPrice: 0.8631 },
+    { category: MessageCategory.UTILITY, unitPrice: 0.115 },
+    { category: MessageCategory.AUTHENTICATION, unitPrice: 0.115 },
+    { category: MessageCategory.SERVICE, unitPrice: 0.115 },
+  ];
+
+  const now = new Date();
+  for (const item of metaIndiaRateCard) {
+    await prisma.pricingRate.upsert({
+      where: {
+        businessId_countryCode_category: {
+          businessId: business.id,
+          countryCode: 'IN',
+          category: item.category,
+        },
+      },
+      update: {},
+      create: {
+        businessId: business.id,
+        countryCode: 'IN',
+        countryName: 'India',
+        currency: 'INR',
+        category: item.category,
+        unitPrice: item.unitPrice,
+        providerRate: 0,
+        customerSellingPrice: 0,
+        effectiveDate: now,
+        sourceUrl: 'https://developers.facebook.com/docs/whatsapp/pricing',
+        lastVerifiedAt: now,
+        isActive: true,
+      },
+    });
+  }
+
+  console.log('[Seed] Initial super-admin (8306844214) and ₹149 pricing defaults ready.');
+  return true;
+}

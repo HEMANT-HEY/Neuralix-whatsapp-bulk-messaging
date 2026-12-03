@@ -4,9 +4,16 @@ import { env } from './config/env';
 import { connectRedis } from './lib/redis';
 import { initSocket } from './lib/socket';
 import { startCampaignWorker, stopCampaignWorker } from './services/campaignQueue';
+import { ensureInitialSeed } from './services/seedService';
 import { prisma } from './lib/prisma';
 
 async function bootstrap() {
+  try {
+    await ensureInitialSeed(false);
+  } catch (seedErr) {
+    console.warn('[Bootstrap] Initial seed check skipped:', (seedErr as Error).message);
+  }
+
   const app = createApp();
   const httpServer = http.createServer(app);
 
