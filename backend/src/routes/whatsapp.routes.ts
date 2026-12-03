@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { logAudit } from '../services/auditService';
 import {
+  exchangeEmbeddedSignupCode,
   subscribeMetaWebhooks,
   toSafeWhatsAppView,
   upsertWhatsAppAccount,
@@ -177,10 +178,43 @@ router.get('/embedded-signup-config', async (req, res, next) => {
       configId: account?.embeddedSignupConfigId || null,
       graphApiVersion: env.META_GRAPH_API_VERSION,
       notes:
-        'Meta Embedded Signup architecture is prepared for multi-tenant SaaS client onboarding in future versions.',
+        'Each client business workspace stores its own encrypted WABA credentials and supports Meta Embedded Signup OAuth code exchange.',
     });
   } catch (err) {
     next(err);
+  }
+});
+
+router.post('/embedded-signup/exchange', async (req, res) => {
+  try {
+    const schema = z.object({
+      code: z.string().trim().min(5),
+      wabaId: z.string().trim().min(3),
+      phoneNumberId: z.string().trim().min(3),
+      metaBusinessAccountId: z.string().trim().optional(),
+      appId: z.string().trim().optional(),
+      appSecret: z.string().trim().optional(),
+    });
+    const parsed = schema.parse(req.body);
+
+    const verified = await exchangeEmbeddedSignupCode({
+      businessId: req.auth!.businessId,
+      ...parsed,
+    });
+
+    await logAudit({
+      businessId: req.auth!.businessId,
+      adminId: req.auth!.adminId,
+      action: 'WHATSAPP_EMBEDDED_SIGNUP_CONNECTED',
+      entityType: 'WhatsAppAccount',
+      entityId: verified.id,
+      metadata: { wabaId: verified.wabaId, phoneNumberId: verified.phoneNumberId },
+      ipAddress: req.ip,
+    });
+
+    res.json({ account: toSafeWhatsAppView(verified) });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
   }
 });
 

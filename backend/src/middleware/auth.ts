@@ -71,9 +71,26 @@ export async function requireAuth(
       return;
     }
 
+    // SUPER_ADMIN can switch between client workspaces via JWT businessId;
+    // client-scoped roles are strictly locked to their own businessId.
+    let activeBusinessId = admin.businessId;
+    if (
+      admin.role === AdminRole.SUPER_ADMIN &&
+      decoded.businessId &&
+      decoded.businessId !== admin.businessId
+    ) {
+      const targetBiz = await prisma.business.findUnique({
+        where: { id: decoded.businessId },
+        select: { id: true },
+      });
+      if (targetBiz) {
+        activeBusinessId = targetBiz.id;
+      }
+    }
+
     req.auth = {
       adminId: admin.id,
-      businessId: admin.businessId,
+      businessId: activeBusinessId,
       username: admin.username,
       role: admin.role,
       mustChangePassword: admin.mustChangePassword,

@@ -1,5 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { disconnectSocketClient } from '../lib/socket';
+
+export interface ClientSummaryOption {
+  id: string;
+  name: string;
+  currency: string;
+  walletBalance: number;
+  whatsappStatus: string;
+  displayPhoneNumber: string | null;
+}
 
 export interface AdminUser {
   id: string;
@@ -18,25 +28,30 @@ export interface AdminUser {
 
 interface AuthContextValue {
   admin: AdminUser | null;
+  clients: ClientSummaryOption[];
   loading: boolean;
   login: (username: string, password: string) => Promise<AdminUser>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  switchClient: (businessId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<AdminUser | null>(null);
+  const [clients, setClients] = useState<ClientSummaryOption[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refreshMe = useCallback(async () => {
     try {
-      const data = await apiFetch<{ admin: AdminUser }>('/auth/me');
+      const data = await apiFetch<{ admin: AdminUser; clients?: ClientSummaryOption[] }>('/auth/me');
       setAdmin(data.admin);
+      setClients(data.clients || []);
     } catch {
       setAdmin(null);
+      setClients([]);
     } finally {
       setLoading(false);
     }
@@ -52,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ username, password }),
     });
     setAdmin(data.admin);
+    await refreshMe();
     return data.admin;
   };
 
@@ -59,7 +75,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } finally {
+      disconnectSocketClient();
       setAdmin(null);
+      setClients([]);
     }
   };
 
@@ -71,8 +89,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await refreshMe();
   };
 
+  const switchClient = async (businessId: string) => {
+    await apiFetch(`/clients/${businessId}/switch`, { method: 'POST' });
+    disconnectSocketClient();
+    await refreshMe();
+  };
+
   return (
-    <AuthContext.Provider value={{ admin, loading, login, logout, refreshMe, changePassword }}>
+    <AuthContext.Provider
+      value={{ admin, clients, loading, login, logout, refreshMe, changePassword, switchClient }}
+    >
       {children}
     </AuthContext.Provider>
   );

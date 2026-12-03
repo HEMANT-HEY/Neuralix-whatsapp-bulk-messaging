@@ -19,6 +19,7 @@ import reportsRoutes from './routes/reports.routes';
 import billingRoutes from './routes/billing.routes';
 import settingsRoutes from './routes/settings.routes';
 import webhooksRoutes from './routes/webhooks.routes';
+import clientsRoutes from './routes/clients.routes';
 
 export function createApp() {
   const app = express();
@@ -81,6 +82,7 @@ export function createApp() {
   app.use('/api/reports', reportsRoutes);
   app.use('/api/billing', billingRoutes);
   app.use('/api/settings', settingsRoutes);
+  app.use('/api/clients', clientsRoutes);
 
   app.use(errorHandler);
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   AlertCircle,
@@ -8,8 +9,10 @@ import {
   Webhook,
   Copy,
   Sparkles,
+  Building2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 interface WhatsAppAccountView {
@@ -36,6 +39,7 @@ interface WhatsAppAccountView {
 }
 
 export function WhatsAppIntegrationPage() {
+  const { admin } = useAuth();
   const { pushToast } = useToast();
   const [account, setAccount] = useState<WhatsAppAccountView | null>(null);
   const [callbackUrl, setCallbackUrl] = useState('');
@@ -152,13 +156,23 @@ export function WhatsAppIntegrationPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#102A56] dark:text-white">
-          Official Meta WhatsApp Cloud API Integration
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Configure your Meta Business Account, WABA, Phone Number ID, and encrypted system-user access tokens.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#102A56] dark:text-white">
+            WhatsApp Cloud API Integration — {admin?.businessName}
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Configure this client’s dedicated Meta Business Account, WABA ID, Phone Number ID, and encrypted access token.
+          </p>
+        </div>
+        {admin?.role === 'SUPER_ADMIN' && (
+          <Link
+            to="/clients"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-400 shrink-0"
+          >
+            <Building2 className="h-3.5 w-3.5" /> Switch / Add Client
+          </Link>
+        )}
       </div>
 
       {/* Status Card */}

@@ -174,14 +174,37 @@ router.post('/logout', requireAuth, async (req, res) => {
 
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const admin = await prisma.admin.findUnique({
-      where: { id: req.auth!.adminId },
-      include: { business: true },
-    });
+    const [admin, activeBusiness, businesses] = await Promise.all([
+      prisma.admin.findUnique({
+        where: { id: req.auth!.adminId },
+        include: { business: true },
+      }),
+      prisma.business.findUnique({
+        where: { id: req.auth!.businessId },
+      }),
+      req.auth!.role === 'SUPER_ADMIN'
+        ? prisma.business.findMany({
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              name: true,
+              currency: true,
+              walletBalance: true,
+              whatsappAccounts: {
+                take: 1,
+                orderBy: { updatedAt: 'desc' },
+                select: { status: true, displayPhoneNumber: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
     if (!admin) {
       res.status(401).json({ error: 'Session invalid' });
       return;
     }
+    const biz = activeBusiness || admin.business;
     const csrfToken = issueCsrfCookie(req, res);
     res.json({
       csrfToken,
@@ -194,11 +217,19 @@ router.get('/me', requireAuth, async (req, res, next) => {
         role: admin.role,
         mustChangePassword: admin.mustChangePassword,
         lastLoginAt: admin.lastLoginAt,
-        businessId: admin.businessId,
-        businessName: admin.business.name,
-        walletBalance: Number(admin.business.walletBalance),
-        currency: admin.business.currency,
+        businessId: biz.id,
+        businessName: biz.name,
+        walletBalance: Number(biz.walletBalance),
+        currency: biz.currency,
       },
+      clients: businesses.map((b) => ({
+        id: b.id,
+        name: b.name,
+        currency: b.currency,
+        walletBalance: Number(b.walletBalance),
+        whatsappStatus: b.whatsappAccounts[0]?.status || 'DISCONNECTED',
+        displayPhoneNumber: b.whatsappAccounts[0]?.displayPhoneNumber || null,
+      })),
     });
   } catch (err) {
     next(err);
@@ -238,7 +269,7 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
 
     const newToken = signSessionToken({
       adminId: updated.id,
-      businessId: updated.businessId,
+      businessId: req.auth!.businessId,
       username: updated.username,
       role: updated.role,
       mustChangePassword: false,

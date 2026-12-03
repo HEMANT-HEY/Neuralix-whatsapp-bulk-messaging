@@ -58,6 +58,11 @@ describe('Express Security & Route Protection', () => {
     expect(res.status).toBe(401);
   });
 
+  it('blocks unauthenticated access to client workspace management', async () => {
+    const res = await request(app).get('/api/clients');
+    expect(res.status).toBe(401);
+  });
+
   it('blocks state-changing protected calls missing CSRF token', async () => {
     const res = await request(app)
       .post('/api/contacts')

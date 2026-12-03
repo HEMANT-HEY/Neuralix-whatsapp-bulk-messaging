@@ -20,6 +20,7 @@ import { BillingInvoicesPage } from './pages/BillingInvoicesPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { PricingSettingsPage } from './pages/PricingSettingsPage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { ClientsPage } from './pages/ClientsPage';
 
 function AppRoutes() {
   const { admin, loading } = useAuth();
@@ -48,6 +49,7 @@ function AppRoutes() {
     <DashboardLayout>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/clients" element={<ClientsPage />} />
         <Route path="/whatsapp" element={<WhatsAppIntegrationPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/contacts/import" element={<ImportContactsPage />} />

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -23,6 +23,7 @@ import {
   X,
   Wifi,
   WifiOff,
+  Building2,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Footer } from './Footer';
@@ -34,6 +35,7 @@ interface NavItem {
   label: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
+  superAdminOnly?: boolean;
 }
 
 const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
@@ -42,6 +44,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
       { label: 'Analytics', to: '/analytics', icon: BarChart3 },
+      { label: 'Clients & WABA', to: '/clients', icon: Building2, superAdminOnly: true },
     ],
   },
   {
@@ -74,11 +77,13 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 ];
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { admin, logout } = useAuth();
+  const { admin, clients, logout, switchClient } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
+  const isSuperAdmin = admin?.role === 'SUPER_ADMIN';
 
   useEffect(() => {
     const s = getSocketClient();
@@ -122,7 +127,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 {group.title}
               </p>
               <div className="space-y-1">
-                {group.items.map((item) => {
+                {group.items
+                  .filter((item) => !item.superAdminOnly || isSuperAdmin)
+                  .map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.to);
                   return (
@@ -213,13 +220,47 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="hidden sm:block">
-                <p className="text-xs font-medium text-slate-400 dark:text-slate-500">
-                  Workspace
-                </p>
-                <p className="text-sm font-semibold text-[#102A56] dark:text-white">
-                  {admin?.businessName || 'Neuralix Apps Solutions'}
-                </p>
+              <div className="flex items-center gap-2">
+                {isSuperAdmin && clients.length > 0 ? (
+                  <div className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-[#2563EB] hidden sm:block" />
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Active Client Workspace
+                      </p>
+                      <select
+                        value={admin?.businessId || ''}
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          if (val === '__new__') {
+                            navigate('/clients');
+                            return;
+                          }
+                          await switchClient(val);
+                        }}
+                        className="text-xs sm:text-sm font-semibold text-[#102A56] dark:text-white bg-transparent outline-none cursor-pointer pr-2"
+                      >
+                        {clients.map((c) => (
+                          <option key={c.id} value={c.id} className="dark:bg-slate-900">
+                            {c.name} {c.displayPhoneNumber ? `(${c.displayPhoneNumber})` : '(No WABA)'}
+                          </option>
+                        ))}
+                        <option value="__new__" className="dark:bg-slate-900">
+                          + Manage / Add Client...
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="hidden sm:block">
+                    <p className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                      Workspace
+                    </p>
+                    <p className="text-sm font-semibold text-[#102A56] dark:text-white">
+                      {admin?.businessName || 'Neuralix Apps Solutions'}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -270,7 +311,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px] w-full mx-auto flex flex-col justify-between">
           <motion.div
-            key={location.pathname}
+            key={`${admin?.businessId || 'default'}:${location.pathname}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}

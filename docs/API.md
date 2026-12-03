@@ -26,6 +26,13 @@ All authenticated endpoints require an HTTP-only JWT session cookie (`neuralix_s
 - `POST /api/whatsapp/subscribe-webhooks` — Subscribes WABA to app webhooks.
 - `POST /api/whatsapp/disconnect` — Clears encrypted access token and disconnects account.
 - `GET /api/whatsapp/embedded-signup-config` — Returns Embedded Signup SaaS readiness metadata.
+- `POST /api/whatsapp/embedded-signup/exchange` — Exchanges Meta Embedded Signup OAuth `code` for an encrypted client access token and verifies the client's WABA.
+
+## Multi-Tenant Client Workspaces (`/api/clients` — `SUPER_ADMIN` only)
+- `GET /api/clients` — Lists all client workspaces with isolated WhatsApp status, contacts, campaigns, and wallet balances.
+- `POST /api/clients` — Creates a new client workspace with isolated settings (`₹149` platform fee, `18%` GST, and India Meta rate card).
+- `POST /api/clients/:id/switch` — Switches the active `SUPER_ADMIN` session JWT to the selected client workspace.
+- `GET /api/clients/:id/users` & `POST /api/clients/:id/users` — Lists or provisions client-scoped portal logins locked strictly to that client's `business_id`.
 
 ## Contacts (`/api/contacts`)
 - `GET /api/contacts` — Search (`search`), tag (`tag`), consent (`optInStatus`), paginated.

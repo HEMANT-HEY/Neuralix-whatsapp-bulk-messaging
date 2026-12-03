@@ -493,3 +493,51 @@ export async function sendMetaTemplateMessage(args: SendMetaTemplateArgs): Promi
   return { metaMessageId, sandbox: false };
 }
 
+/**
+ * Exchanges a Meta Embedded Signup OAuth authorization code for a business access token,
+ * encrypts it at rest, saves the client's WABA & Phone Number ID, and verifies connection.
+ */
+export async function exchangeEmbeddedSignupCode(input: {
+  businessId: string;
+  code: string;
+  wabaId: string;
+  phoneNumberId: string;
+  metaBusinessAccountId?: string;
+  appId?: string;
+  appSecret?: string;
+}) {
+  const appId = input.appId?.trim() || env.META_APP_ID;
+  const appSecret = input.appSecret?.trim() || env.META_APP_SECRET;
+  if (!appId || !appSecret) {
+    throw new Error('Meta App ID and App Secret are required for Embedded Signup token exchange.');
+  }
+
+  const tokenRes = await axios.get(`${GRAPH_BASE}/oauth/access_token`, {
+    params: {
+      client_id: appId,
+      client_secret: appSecret,
+      code: input.code,
+    },
+    timeout: 15000,
+  });
+
+  const accessToken = tokenRes.data?.access_token;
+  if (!accessToken) {
+    throw new Error('Meta Embedded Signup did not return an access token.');
+  }
+
+  const saved = await upsertWhatsAppAccount({
+    businessId: input.businessId,
+    metaBusinessAccountId: input.metaBusinessAccountId || input.wabaId,
+    wabaId: input.wabaId,
+    phoneNumberId: input.phoneNumberId,
+    accessToken,
+    appId,
+    appSecret,
+    sandboxMode: false,
+    embeddedSignupEnabled: true,
+  });
+
+  return verifyWhatsAppConnection(saved.id);
+}
+
