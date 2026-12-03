@@ -5,7 +5,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { Footer } from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { apiFetch, ApiError } from '../lib/api';
+import { API_BASE, apiFetch, ApiError } from '../lib/api';
 
 type AuthMode = 'login' | 'forgot' | 'reset';
 
@@ -106,6 +106,10 @@ export function LoginPage() {
   };
 
   const mustChange = Boolean(admin?.mustChangePassword);
+  const missingBackendOnPages =
+    typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('github.io') &&
+    API_BASE === '/api';
 
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#F5F8FF] dark:bg-slate-950 relative overflow-hidden">
@@ -229,6 +233,14 @@ export function LoginPage() {
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-[11px] font-semibold text-[#2563EB] dark:bg-blue-950/60 dark:text-sky-300 mb-3">
                     <ShieldCheck className="h-3.5 w-3.5" /> Private Owner Console
                   </span>
+                  {missingBackendOnPages && (
+                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                      <strong>Backend Not Connected:</strong> Static GitHub Pages cannot run Node.js
+                      or PostgreSQL. Deploy <code className="font-mono">backend/</code> (see{' '}
+                      <code className="font-mono">render.yaml</code>) and set{' '}
+                      <code className="font-mono">VITE_API_URL</code> in GitHub Actions Variables.
+                    </div>
+                  )}
                   <h2 className="text-2xl font-bold text-[#102A56] dark:text-white">
                     Administrator Sign In
                   </h2>

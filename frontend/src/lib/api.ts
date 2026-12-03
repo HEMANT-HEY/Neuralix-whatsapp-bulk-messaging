@@ -69,6 +69,18 @@ export async function apiFetch<T = unknown>(
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     if (!res.ok) {
+      if (
+        res.status === 405 &&
+        typeof window !== 'undefined' &&
+        window.location.hostname.endsWith('github.io') &&
+        API_BASE === '/api'
+      ) {
+        throw new ApiError(
+          'Backend API is not connected. Deploy backend/ (e.g. via render.yaml) and set VITE_API_URL in GitHub Actions Variables.',
+          405,
+          'BACKEND_NOT_CONFIGURED',
+        );
+      }
       throw new ApiError(`Request failed (${res.status})`, res.status);
     }
     return (await res.text()) as unknown as T;
